@@ -42,7 +42,7 @@ async function pages() {
   }
   return manifest;
 }
-async function answer(request, path) {
+async function answer(request, path, again = true) {
   const list = await pages();
   if (!list) return fetch(request);
   let name = path === '' || path.endsWith('/') ? `${path}index.html` : path;
@@ -53,7 +53,14 @@ async function answer(request, path) {
     name = '404.html';
   }
   const [file, type] = list[name];
-  const body = await open(`${BASE}d/${file}.bin`, name);
+  let body;
+  try {
+    body = await open(`${BASE}d/${file}.bin`, name);
+  } catch (error) { // the site was updated since the list was read
+    if (!again) throw error;
+    readAt = 0;
+    return answer(request, path, false);
+  }
   return new Response(body, { status: found ? 200 : 404, headers: { 'Content-Type': type, 'Cache-Control': 'no-store' } });
 }
 
