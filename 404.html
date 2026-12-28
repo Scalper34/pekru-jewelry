@@ -1,0 +1,71 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow, noarchive">
+<meta name="referrer" content="no-referrer">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-mqju1KM7GrNXDxZijgib2aX/3X3g+j0ypWK2hikQwoU='; style-src 'unsafe-inline'; connect-src 'self'; worker-src 'self'; img-src data:; base-uri 'none'; form-action 'none'">
+<link rel="icon" href="data:,">
+<title>Pekru Jewelry</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;min-height:100vh;min-height:100svh;display:grid;place-items:center;padding:1.5rem;background:#faf8f3;color:#141414;font:400 1rem/1.5 system-ui,sans-serif}
+main{width:min(100%,22rem)}
+h1{font:400 2.25rem/1.15 "Old Standard TT",Georgia,"Times New Roman",serif;margin:0 0 .75rem}
+p{margin:0 0 1.75rem;color:#454545}
+label{display:block;margin-bottom:.35rem}
+input{width:100%;min-height:3rem;padding:.5rem .1rem;border:0;border-bottom:1px solid #141414;border-radius:0;background:transparent;color:inherit;font:inherit;font-size:1.25rem;letter-spacing:.06em}
+button{width:100%;min-height:3.25rem;margin-top:1.5rem;border:1px solid #141414;border-radius:0;background:#141414;color:#fff;font:inherit;cursor:pointer}
+button:disabled{background:#454545;cursor:progress}
+:focus-visible{outline:2px solid #141414;outline-offset:4px}
+#msg{min-height:1.5rem;margin:1rem 0 0;color:#141414}
+</style>
+</head>
+<body>
+<main>
+<h1>Pekru Jewelry</h1>
+<p id="intro"></p>
+<form id="f">
+<label for="p" id="lab"></label>
+<input id="p" type="text" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" required>
+<button id="b"></button>
+<p id="msg" role="status"></p>
+</form>
+</main>
+<script>const BASE='/pekru-jewelry/',SALT='szKQwXJ9YryAjG/vvkjIqA==',ROUNDS=600000;
+const tr=/^tr/i.test(navigator.language||'');
+document.documentElement.lang=tr?'tr':'en';
+const T=tr?{intro:'Bu özel bir önizleme. Devam etmek için şifreyi yaz.',lab:'Şifre',b:'Siteyi aç',wait:'Açılıyor…',bad:'Şifre doğru değil. Tekrar dene.',net:'Bağlantı kurulamadı. İnterneti kontrol edip tekrar dene.',old:'Bu tarayıcı siteyi açamıyor. Linki Safari ya da Chrome’da, gizli olmayan bir pencerede aç.'}
+:{intro:'This is a private preview. Enter the password to continue.',lab:'Password',b:'Open the site',wait:'Opening…',bad:'That password is not right. Try again.',net:'Could not connect. Check your internet connection and try again.',old:'This browser cannot open the site. Open the link in Safari or Chrome, in a window that is not private.'};
+const $=(id)=>document.getElementById(id);
+$('intro').textContent=T.intro;$('lab').textContent=T.lab;$('b').textContent=T.b;
+const say=(t)=>{$('msg').textContent=t;};
+const able='serviceWorker' in navigator&&window.indexedDB&&window.crypto&&crypto.subtle;
+if(!able){say(T.old);$('b').disabled=true;}
+const enc=new TextEncoder();
+const bytes=(s)=>Uint8Array.from(atob(s),(c)=>c.charCodeAt(0));
+const save=(key)=>new Promise((ok,no)=>{const r=indexedDB.open('pekru-lock',1);r.onupgradeneeded=()=>r.result.createObjectStore('k');r.onerror=()=>no(r.error);r.onsuccess=()=>{const t=r.result.transaction('k','readwrite');t.objectStore('k').put(key,'key');t.oncomplete=()=>{r.result.close();ok();};t.onerror=()=>no(t.error);};});
+$('f').addEventListener('submit',async(e)=>{
+  e.preventDefault();
+  $('b').disabled=true;say(T.wait);
+  let step='net';
+  try{
+    const res=await fetch(BASE+'d/index.bin',{cache:'no-cache'});
+    if(!res.ok)throw new Error('HTTP '+res.status);
+    const data=new Uint8Array(await res.arrayBuffer());
+    // spaces, dashes and capitals do not matter
+    const word=$('p').value.replace(/[İI]/g,'i').toLowerCase().replace(/[^a-z0-9]/g,'');
+    const raw=await crypto.subtle.importKey('raw',enc.encode(word),'PBKDF2',false,['deriveKey']);
+    const key=await crypto.subtle.deriveKey({name:'PBKDF2',hash:'SHA-256',salt:bytes(SALT),iterations:ROUNDS},raw,{name:'AES-GCM',length:256},false,['decrypt']);
+    step='bad';
+    await crypto.subtle.decrypt({name:'AES-GCM',iv:data.subarray(0,12),additionalData:enc.encode('index')},key,data.subarray(12));
+    step='old';
+    await save(key);
+    await navigator.serviceWorker.register(BASE+'sw.js',{scope:BASE});
+    await navigator.serviceWorker.ready;
+    location.reload();
+  }catch(error){say(T[step]);$('b').disabled=false;if(step==='bad')$('p').select();}
+});</script>
+</body>
+</html>
