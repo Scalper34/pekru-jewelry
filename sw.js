@@ -61,6 +61,13 @@ async function answer(request, path, again = true) {
     readAt = 0;
     return answer(request, path, false);
   }
+  // Safari plays films only from a server that can send a part of the file.
+  const part = found && /^bytes=(\d+)-(\d*)$/.exec(request.headers.get('range') || '');
+  if (part) {
+    const from = Number(part[1]);
+    const to = Math.min(part[2] ? Number(part[2]) : Infinity, body.byteLength - 1);
+    if (from <= to) return new Response(body.slice(from, to + 1), { status: 206, headers: { 'Content-Type': type, 'Content-Range': `bytes ${from}-${to}/${body.byteLength}`, 'Accept-Ranges': 'bytes', 'Cache-Control': 'no-store' } });
+  }
   return new Response(body, { status: found ? 200 : 404, headers: { 'Content-Type': type, 'Cache-Control': 'no-store' } });
 }
 
